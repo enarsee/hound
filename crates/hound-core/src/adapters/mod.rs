@@ -2,6 +2,7 @@
 
 pub mod claude;
 pub mod omp;
+pub mod opencode;
 pub mod pi;
 
 use std::fmt;
