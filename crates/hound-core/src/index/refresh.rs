@@ -223,9 +223,12 @@ fn rebuild(
 ) -> io::Result<(StoredSession, Vec<NewMessage>)> {
     let mut messages = Vec::new();
     for file in &files.files {
-        let meta = fs::metadata(&file.path)?;
+        let meta = match file.stamp {
+            Some(_) => None,
+            None => Some(fs::metadata(&file.path)?),
+        };
         let idx = push_file(&mut base, file);
-        parse_into(adapter, file, &meta, &mut base, idx, &mut messages)?;
+        parse_into(adapter, file, meta.as_ref(), &mut base, idx, &mut messages)?;
     }
     Ok((base, messages))
 }
@@ -245,10 +248,26 @@ fn update(adapter: &dyn Adapter, files: &SessionFiles, old: &StoredSession) -> i
         return full();
     }
 
+    // A stamped source is reparsed in full, so any change to one rebuilds the
+    // session.
+    if files.files.iter().any(|file| {
+        file.stamp.is_some()
+            && old
+                .files
+                .iter()
+                .find(|f| f.path == file.path)
+                .is_none_or(|f| f.stamp != file.stamp)
+    }) {
+        return full();
+    }
+
     let mut session = old.clone();
     let mut messages = Vec::new();
     let mut changed = false;
     for file in &files.files {
+        if file.stamp.is_some() {
+            continue;
+        }
         let meta = fs::metadata(&file.path)?;
         let size = meta.len();
         let idx = match session.files.iter().position(|f| f.path == file.path) {
@@ -266,7 +285,7 @@ fn update(adapter: &dyn Adapter, files: &SessionFiles, old: &StoredSession) -> i
             }
             None => push_file(&mut session, file),
         };
-        parse_into(adapter, file, &meta, &mut session, idx, &mut messages)?;
+        parse_into(adapter, file, Some(&meta), &mut session, idx, &mut messages)?;
         changed = true;
     }
     Ok(if changed {
@@ -285,23 +304,31 @@ fn push_file(session: &mut StoredSession, file: &SourceFile) -> usize {
         offset: 0,
         head_hash: 0,
         messages: 0,
+        stamp: None,
     });
     session.files.len() - 1
 }
 
 /// Parses `file` from its stored offset and merges the result into `session`.
+/// `meta` is the file's metadata; `None` for a stamped source, which has no
+/// file: its size is what the parse reports and its mtime its last timestamp.
 fn parse_into(
     adapter: &dyn Adapter,
     file: &SourceFile,
-    meta: &Metadata,
+    meta: Option<&Metadata>,
     session: &mut StoredSession,
     idx: usize,
     out: &mut Vec<NewMessage>,
 ) -> io::Result<()> {
     let parsed = adapter.parse(file, session.files[idx].offset)?;
-    // The file may have grown since `meta` was taken.
-    let size = meta.len().max(parsed.new_offset);
-    let hash = head_hash(&file.path, size.min(HEAD_BYTES))?;
+    let (size, hash) = match meta {
+        Some(meta) => {
+            // The file may have grown since `meta` was taken.
+            let size = meta.len().max(parsed.new_offset);
+            (size, head_hash(&file.path, size.min(HEAD_BYTES))?)
+        }
+        None => (parsed.new_offset, 0),
+    };
 
     if !file.subagent {
         if parsed.title.is_some() {
@@ -315,8 +342,17 @@ fn parse_into(
         {
             session.resume_cwd = cwd.clone();
         }
-        if let Ok(mtime) = meta.modified() {
-            session.main_mtime = unix_secs(mtime);
+        match meta {
+            Some(meta) => {
+                if let Ok(mtime) = meta.modified() {
+                    session.main_mtime = unix_secs(mtime);
+                }
+            }
+            None => {
+                if let Some(t) = parsed.last_ts {
+                    session.main_mtime = t;
+                }
+            }
         }
     }
     for cwd in parsed.cwds {
@@ -342,6 +378,7 @@ fn parse_into(
     state.size = size;
     state.offset = parsed.new_offset;
     state.head_hash = hash;
+    state.stamp = file.stamp;
     Ok(())
 }
 

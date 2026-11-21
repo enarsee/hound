@@ -165,6 +165,9 @@ pub(crate) struct StoredFile {
     pub head_hash: u64,
     /// Messages indexed from this file so far; the next one's position.
     pub messages: u64,
+    /// The source's stamp when last parsed, for a [stamped](crate::model::SourceFile::stamp) source.
+    #[serde(default)]
+    pub stamp: Option<u64>,
 }
 
 /// Everything stored for a session, including what an incremental parse needs

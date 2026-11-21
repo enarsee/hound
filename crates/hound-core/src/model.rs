@@ -7,6 +7,7 @@ use std::path::PathBuf;
 pub enum Harness {
     Claude,
     Pi,
+    Omp,
     Opencode,
 }
 
@@ -16,6 +17,7 @@ impl Harness {
         match self {
             Harness::Claude => "claude",
             Harness::Pi => "pi",
+            Harness::Omp => "omp",
             Harness::Opencode => "opencode",
         }
     }
@@ -24,6 +26,7 @@ impl Harness {
         match s {
             "claude" => Some(Harness::Claude),
             "pi" => Some(Harness::Pi),
+            "omp" => Some(Harness::Omp),
             "opencode" => Some(Harness::Opencode),
             _ => None,
         }
@@ -64,6 +67,10 @@ pub struct Message {
 pub struct SourceFile {
     pub path: PathBuf,
     pub subagent: bool,
+    /// Set for a source that is not an append-only file (a database row set,
+    /// say): a value that changes whenever the source does. A stamped source
+    /// is always parsed in full, and `path` need not exist on disk.
+    pub stamp: Option<u64>,
 }
 
 /// The transcript files making up one session.

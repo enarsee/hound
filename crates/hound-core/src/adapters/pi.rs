@@ -50,6 +50,7 @@ impl Adapter for PiAdapter {
                     files: vec![SourceFile {
                         path,
                         subagent: false,
+                        stamp: None,
                     }],
                 });
             }

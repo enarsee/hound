@@ -23,6 +23,7 @@ fn session_file(root: &Path) -> SourceFile {
     SourceFile {
         path: session_path(root),
         subagent: false,
+        stamp: None,
     }
 }
 

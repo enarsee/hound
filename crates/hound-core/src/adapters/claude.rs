@@ -41,6 +41,7 @@ impl ClaudeAdapter {
             .map(|path| SourceFile {
                 path,
                 subagent: true,
+                stamp: None,
             })
             .collect()
     }
@@ -73,6 +74,7 @@ impl Adapter for ClaudeAdapter {
                 let mut files = vec![SourceFile {
                     path: path.clone(),
                     subagent: false,
+                    stamp: None,
                 }];
                 if self.include_subagents {
                     files.extend(self.subagent_files(&slug.join(&id)));
