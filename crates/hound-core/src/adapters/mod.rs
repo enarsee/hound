@@ -1,6 +1,7 @@
 //! Harness adapters: find a harness's session files and turn them into cleaned messages.
 
 pub mod claude;
+pub mod omp;
 pub mod pi;
 
 use std::fmt;

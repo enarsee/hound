@@ -22,6 +22,7 @@ use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{cursor, execute};
 use hound_core::adapters::Adapter;
 use hound_core::adapters::claude::ClaudeAdapter;
+use hound_core::adapters::omp::OmpAdapter;
 use hound_core::adapters::pi::PiAdapter;
 use hound_core::config::{self, Config};
 use hound_core::host::{Host, LivePane};
@@ -80,6 +81,10 @@ pub fn adapters(config: &Config) -> Vec<Box<dyn Adapter>> {
             config.index_subagents,
         )),
         Box::new(PiAdapter::new(config.pi_root.clone())),
+        Box::new(OmpAdapter::new(
+            config.omp_root.clone(),
+            config.index_subagents,
+        )),
     ]
 }
 

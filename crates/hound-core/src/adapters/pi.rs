@@ -76,7 +76,7 @@ impl Adapter for PiAdapter {
 /// The header's `id`, else the `<uuid>` after the first `'_'` of the file stem
 /// (the whole stem if it has none); `None` if that id is not
 /// [valid](valid_session_id).
-fn session_id(path: &Path) -> Option<String> {
+pub(super) fn session_id(path: &Path) -> Option<String> {
     if let Some(header) = read_first_record(path)
         && header.get("type").and_then(Value::as_str) == Some("session")
         && let Some(id) = header.get("id").and_then(Value::as_str)
@@ -89,11 +89,20 @@ fn session_id(path: &Path) -> Option<String> {
     valid_session_id(id).then(|| id.to_string())
 }
 
-fn apply_record(parsed: &mut Parsed, record: &Value, subagent: bool) {
+/// Applies one pi (or oh-my-pi) record to `parsed`.
+pub(super) fn apply_record(parsed: &mut Parsed, record: &Value, subagent: bool) {
     let ts = record_ts(record);
     note_ts(parsed, ts);
 
     match record.get("type").and_then(Value::as_str) {
+        // oh-my-pi's first line, rewritten in place as the title changes.
+        Some("title") => {
+            if let Some(title) = record.get("title").and_then(Value::as_str)
+                && !title.trim().is_empty()
+            {
+                parsed.title = Some(title.to_string());
+            }
+        }
         Some("session") => {
             if let Some(cwd) = record.get("cwd").and_then(Value::as_str) {
                 note_cwd(parsed, cwd);
