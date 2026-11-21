@@ -4,8 +4,12 @@
 //! is indexed as part of its root session.
 //!
 //! Each session is a [stamped](crate::model::SourceFile::stamp) source whose
-//! path is `<database>#<session id>`; its stamp is the latest `time_updated`
-//! of the session, its messages and its parts.
+//! path is `<database>#<session id>`. Its stamp combines the latest
+//! `time_updated` of the session and its messages with its number of parts.
+//! Discovery runs on every refresh, so it never reads part rows (they hold
+//! tool output inline): opencode bumps a message's `time_updated` when one of
+//! its parts changes, and parts are counted from opencode's index on
+//! `part.session_id` alone.
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -37,8 +41,20 @@ pub struct OpencodeAdapter {
 struct Row {
     parent: Option<String>,
     created: i64,
-    stamp: i64,
+    /// Latest `time_updated` of the session and its messages.
+    updated: i64,
+    parts: u64,
 }
+
+/// The queries [`OpencodeAdapter::parse`] runs; discovery prepares them too,
+/// so that a schema they no longer fit makes opencode unavailable instead of
+/// every session failing to parse.
+const SESSION_QUERY: &str =
+    "SELECT directory, title, time_created, time_updated FROM session WHERE id = ?1";
+const PARTS_QUERY: &str = "SELECT json_extract(m.data, '$.role'), p.time_created, p.data
+     FROM part p JOIN message m ON m.id = p.message_id
+     WHERE p.session_id = ?1
+     ORDER BY m.time_created, m.id, p.time_created, p.id";
 
 impl OpencodeAdapter {
     pub fn new(db: PathBuf, include_subagents: bool) -> Self {
@@ -78,23 +94,32 @@ impl OpencodeAdapter {
                 Row {
                     parent: r.get(1)?,
                     created: r.get(2)?,
-                    stamp: r.get(3)?,
+                    updated: r.get(3)?,
+                    parts: 0,
                 },
             );
         }
-        for table in ["message", "part"] {
-            let mut stmt = conn.prepare(&format!(
-                "SELECT session_id, MAX(time_updated) FROM {table} GROUP BY session_id"
-            ))?;
-            let mut q = stmt.query([])?;
-            while let Some(r) = q.next()? {
-                let id: String = r.get(0)?;
-                let updated: Option<i64> = r.get(1)?;
-                if let (Some(row), Some(updated)) = (rows.get_mut(&id), updated) {
-                    row.stamp = row.stamp.max(updated);
-                }
+        let mut stmt =
+            conn.prepare("SELECT session_id, MAX(time_updated) FROM message GROUP BY session_id")?;
+        let mut q = stmt.query([])?;
+        while let Some(r) = q.next()? {
+            let id: String = r.get(0)?;
+            let updated: Option<i64> = r.get(1)?;
+            if let (Some(row), Some(updated)) = (rows.get_mut(&id), updated) {
+                row.updated = row.updated.max(updated);
             }
         }
+        let mut stmt = conn.prepare("SELECT session_id, COUNT(*) FROM part GROUP BY session_id")?;
+        let mut q = stmt.query([])?;
+        while let Some(r) = q.next()? {
+            let id: String = r.get(0)?;
+            let parts: i64 = r.get(1)?;
+            if let Some(row) = rows.get_mut(&id) {
+                row.parts = parts.max(0) as u64;
+            }
+        }
+        conn.prepare(SESSION_QUERY)?;
+        conn.prepare(PARTS_QUERY)?;
         Ok(rows)
     }
 
@@ -102,9 +127,20 @@ impl OpencodeAdapter {
         SourceFile {
             path: self.source_path(id),
             subagent,
-            stamp: Some(row.stamp.max(0) as u64),
+            stamp: Some(stamp(row.updated, row.parts)),
         }
     }
+}
+
+/// One value that changes when either input does (FNV-1a over both).
+fn stamp(updated: i64, parts: u64) -> u64 {
+    updated
+        .to_le_bytes()
+        .iter()
+        .chain(parts.to_le_bytes().iter())
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, &b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
 }
 
 /// The root session above `id`: the first one up the chain with no parent, or
@@ -194,11 +230,9 @@ impl Adapter for OpencodeAdapter {
         let mut parsed = Parsed::default();
 
         let session: Option<(String, String, i64, i64)> = conn
-            .query_row(
-                "SELECT directory, title, time_created, time_updated FROM session WHERE id = ?1",
-                params![id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )
+            .query_row(SESSION_QUERY, params![id], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })
             .optional()
             .map_err(to_io)?;
         let Some((directory, title, created, updated)) = session else {
@@ -214,14 +248,7 @@ impl Adapter for OpencodeAdapter {
         note_ts(&mut parsed, Some(created / 1000));
         note_ts(&mut parsed, Some(updated / 1000));
 
-        let mut stmt = conn
-            .prepare(
-                "SELECT json_extract(m.data, '$.role'), p.time_created, p.data
-                 FROM part p JOIN message m ON m.id = p.message_id
-                 WHERE p.session_id = ?1
-                 ORDER BY m.time_created, m.id, p.time_created, p.id",
-            )
-            .map_err(to_io)?;
+        let mut stmt = conn.prepare(PARTS_QUERY).map_err(to_io)?;
         let mut q = stmt.query(params![id]).map_err(to_io)?;
         let mut bytes = 0u64;
         while let Some(r) = q.next().map_err(to_io)? {

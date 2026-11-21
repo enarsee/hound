@@ -240,27 +240,71 @@ fn root_sessions_are_discovered_with_their_subagents() {
         ]
     );
     assert!(root.files[0].path.starts_with(d.path.parent().unwrap()));
-    // The stamp is the latest update anywhere in that session.
-    assert_eq!(root.files[0].stamp, Some((T0 + 1005) as u64));
-    assert_eq!(root.files[1].stamp, Some((T0 + 2000) as u64));
-
+    assert!(root.files.iter().all(|f| f.stamp.is_some()));
     let without = OpencodeAdapter::new(d.path.clone(), false).discover();
     assert_eq!(without[1].files.len(), 1);
 }
 
+/// opencode bumps a message's `time_updated` whenever one of its parts
+/// changes (observed in 1.19.6), so part edits move the stamp through it.
 #[test]
-fn stamp_moves_when_a_part_is_updated() {
+fn stamp_moves_when_a_message_is_updated() {
     let d = db();
     let a = OpencodeAdapter::new(d.path.clone(), true);
-    let before = a.discover()[1].files[0].stamp.unwrap();
+    let before = a.discover()[1].files[0].stamp;
     d.conn
         .execute(
-            "UPDATE part SET time_updated = ?1 WHERE id = 'prt_r5'",
+            "UPDATE message SET time_updated = ?1 WHERE id = 'msg_r2'",
             params![T0 + 9000],
         )
         .unwrap();
-    assert_eq!(a.discover()[1].files[0].stamp, Some((T0 + 9000) as u64));
-    assert!(before < (T0 + 9000) as u64);
+    assert_ne!(a.discover()[1].files[0].stamp, before);
+}
+
+#[test]
+fn stamp_moves_when_a_part_is_added() {
+    let d = db();
+    let a = OpencodeAdapter::new(d.path.clone(), true);
+    let before = a.discover()[1].files[0].stamp;
+    // Same time as the newest part: only the count tells it apart.
+    part(
+        &d.conn,
+        ROOT,
+        "msg_r2",
+        "prt_r9",
+        T0 + 1005,
+        json!({"type": "text", "text": "more"}),
+    );
+    assert_ne!(a.discover()[1].files[0].stamp, before);
+}
+
+/// Discovery runs on every popup open: it must not read part rows (they hold
+/// tool output inline), only opencode's index on `part.session_id`. A part
+/// table without `time_updated` shows it does not look at them.
+#[test]
+fn discovery_does_not_read_part_rows() {
+    let d = db();
+    d.conn
+        .execute_batch("ALTER TABLE part DROP COLUMN time_updated")
+        .unwrap();
+    let found = OpencodeAdapter::new(d.path.clone(), true)
+        .try_discover()
+        .unwrap();
+    assert_eq!(found.len(), 2);
+}
+
+/// A later opencode that renames a column only parsing reads: unavailable at
+/// discovery, rather than every session failing to parse unnoticed.
+#[test]
+fn database_without_a_parsed_column_is_unavailable() {
+    let d = db();
+    d.conn
+        .execute_batch("ALTER TABLE session DROP COLUMN directory")
+        .unwrap();
+    let err = OpencodeAdapter::new(d.path.clone(), true)
+        .try_discover()
+        .unwrap_err();
+    assert_eq!(err.harness, Harness::Opencode);
 }
 
 #[test]
