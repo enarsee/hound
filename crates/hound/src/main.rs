@@ -545,7 +545,7 @@ fn install_text(
         return Ok(out);
     }
     out.push_str("\n# Optional, instead of the bindings above: register hound as a herdr plugin\n");
-    out.push_str("# (see README.md; needs `hound` on the herdr server's PATH):\n");
+    out.push_str("# (see README.md; its panes run the checkout's target/release/hound):\n");
     match plugin_dir {
         Some(dir) => {
             let dir = shell_quote(&dir.to_string_lossy());
@@ -670,7 +670,7 @@ width = "80%"
 height = "80%"
 
 # Optional, instead of the bindings above: register hound as a herdr plugin
-# (see README.md; needs `hound` on the herdr server's PATH):
+# (see README.md; its panes run the checkout's target/release/hound):
 #   herdr plugin link <the hound checkout, the directory containing herdr-plugin.toml>
 "#;
         let text = install_text(Platform::Unix, Path::new("/usr/local/bin/hound"), None).unwrap();

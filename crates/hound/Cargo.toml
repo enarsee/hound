@@ -31,4 +31,5 @@ interprocess = "2.4"
 
 [dev-dependencies]
 tempfile.workspace = true
+toml.workspace = true
 ureq.workspace = true
