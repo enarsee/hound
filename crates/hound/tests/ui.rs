@@ -5,7 +5,7 @@ use hound::hound_core::model::{Harness, SessionKey};
 use hound::hound_core::open::OpenOutcome;
 use hound::hound_core::platform::Platform;
 use hound::hound_core::search::{Entry, Hit, Scope, Tier, build_entries};
-use hound::ui::render::{display_width, relative_age, row, row_lines, truncate};
+use hound::ui::render::{display_width, model_label, relative_age, row, row_lines, truncate};
 use hound::ui::{App, Effect, Exit, Input, draw, split_paste_bursts, split_paste_bursts_on};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -36,6 +36,7 @@ fn session(id: &str, title: &str, resume_cwd: &str, updated_at: i64) -> SessionD
         summary: None,
         category: None,
         tags: Vec::new(),
+        model: None,
         files: Vec::new(),
         enriched_at_bytes: 0,
     }
@@ -2036,4 +2037,79 @@ fn unix_ctrl_alt_characters_still_end_a_segment() {
         split_paste_bursts_on(&batch, Platform::Unix),
         batch.iter().map(key_input).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn model_labels_are_short() {
+    for (model, label) in [
+        ("claude-opus-5-5", "opus 5.5"),
+        ("claude-sonnet-4-5-20250929", "sonnet 4.5"),
+        ("claude-opus-4-20250514", "opus 4"),
+        // Older Claude ids keep their shape, without the prefix and date.
+        ("claude-3-5-sonnet-20241022", "3-5-sonnet"),
+        ("accounts/fireworks/models/kimi-k3", "kimi-k3"),
+        ("ollama/ministral-3:3b", "ministral-3:3b"),
+        ("ministral-3:3b", "ministral-3:3b"),
+        ("gpt-5-2", "gpt-5-2"),
+        ("models/", "models/"),
+        ("", ""),
+        ("evil\x1b[31m", "evil [31m"),
+    ] {
+        assert_eq!(model_label(model), label, "{model:?}");
+    }
+}
+
+#[test]
+fn rows_show_the_sessions_model_beside_the_harness() {
+    let mut app = two_rows("Depot alerts");
+    let mut live = app.entries[0].session.clone().unwrap();
+    live.model = Some("claude-opus-5-5".to_string());
+    app.entries[0].session = Some(live);
+    let r = row(&app.hits[0], &app.entries[0], NOW);
+    assert_eq!(r.model, "opus 5.5");
+    let [one, _] = row_lines(&r, 60);
+    let one = one.to_string();
+    assert!(
+        one.starts_with("● claude  opus 5.5   Depot alerts"),
+        "{one:?}"
+    );
+    assert!(one.ends_with("Billing › t8"), "{one:?}");
+    assert_eq!(display_width(&one), 60);
+
+    // A long model name is cut to its column.
+    let mut long = r.clone();
+    long.model = "ministral-3:3b".to_string();
+    let [one, _] = row_lines(&long, 60);
+    assert!(
+        one.to_string().starts_with("● claude  ministral… Depot"),
+        "{one}"
+    );
+
+    // A session with no model yet has no column.
+    let closed = row(&app.hits[1], &app.entries[1], NOW);
+    assert_eq!(closed.model, "");
+    let [one, _] = row_lines(&closed, 60);
+    assert!(
+        one.to_string().starts_with("○ claude  nginx setup"),
+        "{one}"
+    );
+}
+
+#[test]
+fn a_narrow_row_drops_the_model_before_the_location() {
+    let mut app = two_rows("Depot alerts");
+    let mut live = app.entries[0].session.clone().unwrap();
+    live.model = Some("claude-opus-5-5".to_string());
+    app.entries[0].session = Some(live);
+    let r = row(&app.hits[0], &app.entries[0], NOW);
+    // "● claude  " 10 + title room + "  Billing › t8" 14: with the model's 11
+    // cells there is too little room left for the title.
+    let [one, _] = row_lines(&r, 40);
+    let one = one.to_string();
+    assert!(!one.contains("opus"), "{one:?}");
+    assert!(one.ends_with("Billing › t8"), "{one:?}");
+    for width in 0..40 {
+        let [one, _] = row_lines(&r, width);
+        assert!(display_width(&one.to_string()) <= width, "{width}");
+    }
 }

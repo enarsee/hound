@@ -38,7 +38,7 @@ pub use query::{TermHit, TermMode, TextSearch};
 pub use refresh::RefreshStats;
 
 /// Bumped whenever the schema or stored layout changes; a mismatch rebuilds the index.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Name of the analyzer used for message text: splits on non-alphanumeric
 /// characters and lowercases, without stemming.
@@ -92,6 +92,9 @@ pub struct SessionDoc {
     pub summary: Option<String>,
     pub category: Option<String>,
     pub tags: Vec<String>,
+    /// The model of the main transcript's latest reply, as the harness names
+    /// it.
+    pub model: Option<String>,
     /// `files[0]` is the main transcript.
     pub files: Vec<FileState>,
     /// `total_bytes()` when the enrichment fields were last written.
@@ -165,6 +168,9 @@ pub(crate) struct StoredFile {
     pub head_hash: u64,
     /// Messages indexed from this file so far; the next one's position.
     pub messages: u64,
+    /// The source's stamp when last parsed, for a [stamped](crate::model::SourceFile::stamp) source.
+    #[serde(default)]
+    pub stamp: Option<u64>,
 }
 
 /// Everything stored for a session, including what an incremental parse needs
@@ -178,6 +184,9 @@ pub(crate) struct StoredSession {
     pub harness_title: Option<String>,
     /// First user prompt of the main file.
     pub first_prompt: Option<String>,
+    /// Latest model recorded in the main file.
+    #[serde(default)]
+    pub model: Option<String>,
     pub cwds: Vec<String>,
     pub resume_cwd: String,
     pub first_ts: Option<i64>,
@@ -198,6 +207,7 @@ impl StoredSession {
             id: key.id.clone(),
             harness_title: None,
             first_prompt: None,
+            model: None,
             cwds: Vec::new(),
             resume_cwd: String::new(),
             first_ts: None,
@@ -258,6 +268,7 @@ impl StoredSession {
             summary: self.summary.clone(),
             category: self.category.clone(),
             tags: self.tags.clone(),
+            model: self.model.clone(),
             files: self
                 .files
                 .iter()

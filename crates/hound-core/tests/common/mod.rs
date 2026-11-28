@@ -97,6 +97,15 @@ fn pi_message(ts: &str, message: Value) -> String {
     json!({"type": "message", "timestamp": ts, "message": message}).to_string()
 }
 
+/// oh-my-pi's first line: a title record padded to a fixed width, so omp can
+/// rewrite it in place.
+pub fn omp_title(title: &str, ts: &str) -> String {
+    let line =
+        json!({"type": "title", "v": 1, "title": title, "updatedAt": ts, "pad": ""}).to_string();
+    let pad = " ".repeat(160usize.saturating_sub(line.len()));
+    json!({"type": "title", "v": 1, "title": title, "updatedAt": ts, "pad": pad}).to_string()
+}
+
 pub fn pi_user(ts: &str, text: &str) -> String {
     pi_message(
         ts,

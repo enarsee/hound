@@ -484,6 +484,7 @@ fn sample_doc(harness: Harness, main: &Path) -> SessionDoc {
         summary: Some("sum".to_string()),
         category: Some("dev".to_string()),
         tags: vec!["rust".to_string()],
+        model: None,
         files: vec![
             FileState {
                 path: main.to_path_buf(),

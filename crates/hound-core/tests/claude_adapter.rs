@@ -29,6 +29,7 @@ fn main_file(root: &Path) -> SourceFile {
     SourceFile {
         path: main_path(root),
         subagent: false,
+        stamp: None,
     }
 }
 
@@ -122,6 +123,7 @@ fn subagent_file_marks_messages() {
     let sub = SourceFile {
         path: subagent_path(dir.path()),
         subagent: true,
+        stamp: None,
     };
     write_lines(&sub.path, &mixed_lines());
 

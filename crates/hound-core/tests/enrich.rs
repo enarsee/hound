@@ -88,6 +88,7 @@ fn doc(updated_at: i64, total: u64, enriched_at_bytes: u64) -> SessionDoc {
         summary: None,
         category: None,
         tags: Vec::new(),
+        model: None,
         files: vec![FileState {
             path: PathBuf::from("/x.jsonl"),
             subagent: false,

@@ -86,6 +86,7 @@ fn session(harness: Harness, id: &str, title: &str, updated_at: i64) -> SessionD
         summary: None,
         category: None,
         tags: vec![],
+        model: None,
         files: vec![FileState {
             path: PathBuf::from(format!("/data/sessions/{id}.jsonl")),
             subagent: false,

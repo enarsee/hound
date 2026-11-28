@@ -42,9 +42,11 @@ impl Env {
         fs::write(
             dir.path().join("config.toml"),
             format!(
-                "claude_root = {:?}\npi_root = {:?}\n",
+                "claude_root = {:?}\npi_root = {:?}\nomp_root = {:?}\nopencode_db = {:?}\n",
                 claude.to_str().unwrap(),
-                pi.to_str().unwrap()
+                pi.to_str().unwrap(),
+                dir.path().join("omp").to_str().unwrap(),
+                dir.path().join("opencode.db").to_str().unwrap()
             ),
         )
         .unwrap();
