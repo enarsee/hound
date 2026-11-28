@@ -371,12 +371,15 @@ Popup first paint under 100 ms with a warm index; keystroke to results under
 
 Where the build differs from the design above, and what is still open.
 
-- **opencode is not supported.** From v1.2.0 opencode stores sessions in a
-  SQLite database (`~/.local/share/opencode/opencode.db`) and updates rows in
-  place, which the append-only, one-file-per-session reader cannot read.
-  Supporting it needs an adapter that reads the database read-only and tracks
-  a per-session version instead of a byte offset. Resume flag:
-  `opencode --session <id>`.
+- **oh-my-pi and opencode (added 2026-11-21).** oh-my-pi uses pi's records
+  plus a padded title line it rewrites in place (the head hash catches the
+  rewrite and the session is reparsed); subagents sit in a directory named
+  after the session file, nested. opencode is read from its SQLite database,
+  opened read-only: a source may carry a *stamp* instead of being an
+  append-only file, and a stamped session is reparsed in full whenever a stamp
+  moves (opencode: latest `time_updated` over the session, its messages and
+  parts). Child sessions are indexed with their root. A missing omp root or
+  opencode database means the agent is not used: no sessions, no warning.
 - **Short-field matching** is substring, or within one typo of a word for
   terms of 5+ characters. Scattered-letter (subsequence) matching was dropped
   because it matched unrelated titles; it could return with scoring.

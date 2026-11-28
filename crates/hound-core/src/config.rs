@@ -18,6 +18,8 @@ pub struct Config {
     pub search_subagents: bool,
     pub claude_root: PathBuf,
     pub pi_root: PathBuf,
+    pub omp_root: PathBuf,
+    pub opencode_db: PathBuf,
     pub enrich: EnrichConfig,
     /// `hound serve`: off unless `enabled` is set.
     pub serve: ServeConfig,
@@ -109,6 +111,8 @@ impl Default for Config {
         let Locations {
             claude_root,
             pi_root,
+            omp_root,
+            opencode_db,
             ..
         } = current_locations();
         Config {
@@ -116,6 +120,8 @@ impl Default for Config {
             search_subagents: true,
             claude_root,
             pi_root,
+            omp_root,
+            opencode_db,
             enrich: EnrichConfig::default(),
             serve: ServeConfig::default(),
             remotes: Vec::new(),
@@ -151,6 +157,8 @@ impl Config {
         let home = home_dir().unwrap_or_default();
         config.claude_root = expand_home(&config.claude_root, &home);
         config.pi_root = expand_home(&config.pi_root, &home);
+        config.omp_root = expand_home(&config.omp_root, &home);
+        config.opencode_db = expand_home(&config.opencode_db, &home);
         for remote in &mut config.remotes {
             remote.token_file = expand_home(&remote.token_file, &home);
         }
@@ -184,6 +192,10 @@ pub struct Locations {
     pub claude_root: PathBuf,
     /// pi's session files.
     pub pi_root: PathBuf,
+    /// oh-my-pi's session files.
+    pub omp_root: PathBuf,
+    /// opencode's SQLite database.
+    pub opencode_db: PathBuf,
 }
 
 /// The default locations on `platform` for the user whose home directory is
@@ -202,6 +214,8 @@ pub fn default_locations(
             state: home.join(".local/state/hound"),
             claude_root: home.join(".claude/projects"),
             pi_root: home.join(".pi/agent/sessions"),
+            omp_root: home.join(".omp/agent/sessions"),
+            opencode_db: home.join(".local/share/opencode/opencode.db"),
         },
         Platform::Windows => {
             let roaming = appdata.map_or_else(
@@ -217,6 +231,8 @@ pub fn default_locations(
                 state: windows_join(&local, &["hound"]),
                 claude_root: windows_join(home, &[".claude", "projects"]),
                 pi_root: windows_join(home, &[".pi", "agent", "sessions"]),
+                omp_root: windows_join(home, &[".omp", "agent", "sessions"]),
+                opencode_db: windows_join(home, &[".local", "share", "opencode", "opencode.db"]),
             }
         }
     }

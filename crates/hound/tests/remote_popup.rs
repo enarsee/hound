@@ -896,6 +896,7 @@ fn closed_doc() -> SessionDoc {
         summary: None,
         category: None,
         tags: Vec::new(),
+        model: None,
         files: Vec::new(),
         enriched_at_bytes: 0,
     }

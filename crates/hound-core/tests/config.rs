@@ -96,6 +96,21 @@ fn roots_in_the_config_file_expand_tilde() {
 }
 
 #[test]
+fn new_agent_roots_expand_tilde() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    fs::write(
+        &path,
+        "omp_root = \"~/omp\"\nopencode_db = \"~/oc/opencode.db\"\n",
+    )
+    .unwrap();
+    let c = Config::load(&path).unwrap();
+    let home = std::env::home_dir().unwrap();
+    assert_eq!(c.omp_root, home.join("omp"));
+    assert_eq!(c.opencode_db, home.join("oc/opencode.db"));
+}
+
+#[test]
 fn serve_and_remote_config() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
@@ -177,6 +192,14 @@ fn windows_locations() {
         l.pi_root,
         PathBuf::from(r"C:\Users\alice\.pi\agent\sessions")
     );
+    assert_eq!(
+        l.omp_root,
+        PathBuf::from(r"C:\Users\alice\.omp\agent\sessions")
+    );
+    assert_eq!(
+        l.opencode_db,
+        PathBuf::from(r"C:\Users\alice\.local\share\opencode\opencode.db")
+    );
 }
 
 #[test]
@@ -198,6 +221,14 @@ fn windows_locations_without_appdata_vars() {
     assert_eq!(
         l.pi_root,
         PathBuf::from(r"C:\Users\alice\.pi\agent\sessions")
+    );
+    assert_eq!(
+        l.omp_root,
+        PathBuf::from(r"C:\Users\alice\.omp\agent\sessions")
+    );
+    assert_eq!(
+        l.opencode_db,
+        PathBuf::from(r"C:\Users\alice\.local\share\opencode\opencode.db")
     );
 }
 
@@ -226,4 +257,9 @@ fn unix_locations_unchanged() {
     assert_eq!(l.state, PathBuf::from("/home/alice/.local/state/hound"));
     assert_eq!(l.claude_root, PathBuf::from("/home/alice/.claude/projects"));
     assert_eq!(l.pi_root, PathBuf::from("/home/alice/.pi/agent/sessions"));
+    assert_eq!(l.omp_root, PathBuf::from("/home/alice/.omp/agent/sessions"));
+    assert_eq!(
+        l.opencode_db,
+        PathBuf::from("/home/alice/.local/share/opencode/opencode.db")
+    );
 }

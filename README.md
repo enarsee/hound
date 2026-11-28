@@ -9,16 +9,18 @@ still running, or resumes it if it is closed. It runs as a popup inside
 ┌ hound ─  Active  Old [All] ───────────────────── subagents: on ─ 44 sessions ┐
 │ > signal                                                                     │
 ├──────────────────────────────────────────────────────────────────────────────┤
-│ ● claude  Depot alerts                                          Billing › t8 │
+│ ● claude  opus 5.5   Depot alerts                               Billing › t8 │
 │     …send to the Ops Alerts Signal group…                                    │
-│ ○ claude  nginx setup                                          3d  tools-dev │
+│ ○ claude  sonnet 4.5 nginx setup                               3d  tools-dev │
 │     [subagent] nginx config                                                  │
-│ ○ pi      scraper retries                                      2w  ledgerapp │
-└─ ⏎ open  tab scope  ^s subagents  esc close ─────────────────────────────────┘
+│ ○ pi      kimi-k3    scraper retries                           2w  ledgerapp │
+└─ ⏎ open  tab scope  ^s subagents  esc clear/close ───────────────────────────┘
 ```
 
-`●` is a session running in a live pane, `○` a closed one. The second line of a
-row is the text that matched.
+`●` is a session running in a live pane, `○` a closed one. After the agent
+comes the model of the session's latest reply (subagents aside), shortened:
+`claude-opus-5-5` shows as `opus 5.5`, `accounts/fireworks/models/kimi-k3` as
+`kimi-k3`. The second line of a row is the text that matched.
 
 ## Quick start
 
@@ -58,19 +60,23 @@ features described under [Enrichment](#enrichment) and
 
 Supported agents:
 
-| Agent       | Sessions read from          | Status          |
-|-------------|-----------------------------|-----------------|
-| Claude Code | `~/.claude/projects`        | supported       |
-| pi          | `~/.pi/agent/sessions`      | supported       |
-| opencode    | —                           | not supported   |
+| Agent              | Sessions read from                         | Resumed with             |
+|--------------------|--------------------------------------------|--------------------------|
+| Claude Code        | `~/.claude/projects`                       | `claude --resume <id>`   |
+| pi                 | `~/.pi/agent/sessions`                     | `pi --session <id>`      |
+| oh-my-pi (`omp`)   | `~/.omp/agent/sessions`                    | `omp --resume <id>`      |
+| opencode           | `~/.local/share/opencode/opencode.db`      | `opencode --session <id>`|
 
-hound only reads session files; it never writes, moves or locks them.
+hound only reads the agents' files; it never writes, moves or locks them.
+opencode keeps every session in one SQLite database, which hound opens
+read-only; a session there is reread whenever any of its rows change.
+Subagents are searched as part of the session that started them (Claude Code
+and oh-my-pi subagent transcripts, opencode child sessions). If you do not
+use oh-my-pi or opencode, their missing files are simply no sessions.
 
-opencode is not supported yet. Since v1.2.0 it keeps sessions in a SQLite
-database (`~/.local/share/opencode/opencode.db`) and updates message and part
-rows in place, while hound's adapters read append-only files by byte offset.
-Supporting it needs an adapter that reads the database and tracks a
-per-session version instead of a file offset.
+For herdr to tell hound which session an oh-my-pi or opencode pane is running,
+install herdr's integration for that agent once
+(`herdr integration install omp`, `herdr integration install opencode`).
 
 ## Building
 
@@ -177,9 +183,22 @@ Type to search. Results update as you type.
 | Tab / Shift+Tab           | cycle scope: active → old → all                 |
 | Up / Down, Ctrl+N / Ctrl+P | move the selection                             |
 | Ctrl+S                    | include or exclude subagent messages in matches |
-| Ctrl+U                    | clear the query                                 |
-| Backspace                 | delete a character                              |
-| Esc / Ctrl+C              | close                                           |
+| Esc                       | clear the query; close if it is already empty   |
+| Ctrl+C                    | close                                           |
+
+Editing the query works as in a shell:
+
+| Key                                          | Does                               |
+|----------------------------------------------|------------------------------------|
+| Left / Right, Ctrl+B / Ctrl+F                | move the cursor                    |
+| Ctrl+Left / Ctrl+Right, Alt+B / Alt+F        | move a word                        |
+| Home / End, Ctrl+A / Ctrl+E                  | go to the start / end              |
+| Backspace / Delete                           | delete a character                 |
+| Ctrl+W, Alt+Backspace, Ctrl+Backspace        | delete the word before the cursor  |
+| Ctrl+U / Ctrl+K                              | delete to the start / to the end   |
+
+A chord herdr is bound to (such as its prefix key) never reaches hound. The
+arrows, Home, End, Delete and Esc work without Ctrl or Alt.
 
 Scopes:
 
@@ -196,10 +215,12 @@ outside herdr), the popup asks, and a second Enter on the same entry confirms.
 key is optional; a missing file means the defaults.
 
 ```toml
-index_subagents = true                    # index Claude subagent transcripts
+index_subagents = true                    # index subagent transcripts
 search_subagents = true                   # include subagent matches by default (Ctrl+S toggles)
 claude_root = "~/.claude/projects"        # default shown
 pi_root = "~/.pi/agent/sessions"          # default shown
+omp_root = "~/.omp/agent/sessions"        # default shown
+opencode_db = "~/.local/share/opencode/opencode.db"  # default shown
 
 [enrich]                                  # LLM enrichment, see below
 enabled = false
@@ -210,8 +231,8 @@ categories = []
 quiet_secs = 600                          # a session must be quiet this long
 ```
 
-A leading `~/` (or a bare `~`) in `claude_root` and `pi_root` is your home
-directory; other paths are used as written. If a root cannot be read (a
+A leading `~/` (or a bare `~`) in `claude_root`, `pi_root`, `omp_root` and
+`opencode_db` is your home directory; other paths are used as written. If a root cannot be read (a
 typo, a missing mount), the sessions already indexed from it are kept, and
 `hound index` prints a warning naming the path.
 
@@ -273,7 +294,7 @@ Deleting the directory is safe; the next run rebuilds it.
 `HERDR_ENV` is `1` or `HERDR_SOCKET_PATH` is set, and drives the herdr binary
 named by `HERDR_BIN_PATH` (or `herdr` on `PATH`). Outside herdr there are
 no live panes: every session is listed as closed, and Enter replaces the hound
-process with the resumed session (`claude --resume …`, `pi --session …`) in
+process with the resumed session (`claude --resume …`, `omp --resume …`) in
 the session's directory, in the same terminal (on Windows hound runs it as a
 child instead; see [Windows](#windows)).
 
@@ -304,11 +325,13 @@ cargo build --release          # binary at target\release\hound.exe
 | index and state      | `%LOCALAPPDATA%\hound`             |
 | Claude Code sessions | `%USERPROFILE%\.claude\projects`   |
 | pi sessions          | `%USERPROFILE%\.pi\agent\sessions` |
+| oh-my-pi sessions    | `%USERPROFILE%\.omp\agent\sessions` |
+| opencode database    | `%USERPROFILE%\.local\share\opencode\opencode.db` |
 
 `HOUND_CONFIG` and `HOUND_STATE_DIR` override the first two, as on Unix, and a
-leading `~` in `claude_root` or `pi_root` is your profile folder (for example
-`C:\Users\alice`). The two session locations are where the agents are
-expected to keep their files on Windows; that has not been confirmed yet.
+leading `~` in any of the agent locations is your profile folder (for example
+`C:\Users\alice`). The agent locations are where the agents are expected to
+keep their files on Windows; that has not been confirmed yet.
 
 When the index has to be rebuilt while another hound has it open, Windows
 does not let the old index be deleted; hound then stops with
@@ -621,7 +644,10 @@ use they have had.
   ID and file, or start a new one (which hound would index as a new session).
 - Whether the enrichment run started by the popup survives the popup closing.
 - The service coming back by itself after the machine reboots.
-- opencode is not supported (see the top of this file).
+- oh-my-pi and opencode with live herdr panes: herdr names them `omp` and
+  `opencode`, but matching a pane to its session needs herdr's integration for
+  that agent and has not been tried. Indexing and search were checked against
+  real sessions (oh-my-pi 19.0.1, opencode 1.19.6); resuming them was not.
 
 Design notes: [docs/DESIGN.md](docs/DESIGN.md) and
 [docs/REMOTE-DESIGN.md](docs/REMOTE-DESIGN.md).
