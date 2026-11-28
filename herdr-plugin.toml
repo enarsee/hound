@@ -7,7 +7,7 @@
 
 id = "hound"
 name = "hound"
-version = "0.2.0-beta.1"
+version = "0.2.0-beta.2"
 # The version hound was developed against; earlier versions are untested.
 min_herdr_version = "0.9.3"
 description = "Search coding-agent sessions and jump to them"
