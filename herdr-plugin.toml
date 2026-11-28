@@ -1,9 +1,11 @@
-# hound as a herdr plugin. Optional: the primary install path is the
-# [[keys.command]] popup snippet printed by `hound install` (see README.md).
+# hound as a herdr plugin. An alternative to the [[keys.command]] popup
+# snippet printed by `hound install` (see README.md).
 #
-# Link it with `herdr plugin link <this directory>`. Pane and action commands
-# are argv arrays run without a shell, so `hound` must be on the PATH of the
-# herdr server.
+# `herdr plugin install enarsee/hound --ref <tag>` checks out the tag and runs
+# the [[build]] step below (it needs a Rust toolchain; there are no prebuilt
+# binaries). `herdr plugin link <this directory>` runs no build: run
+# `cargo build --release` in the checkout first. Either way the panes run the
+# plugin's own build, so `hound` does not need to be on the herdr server's PATH.
 
 id = "hound"
 name = "hound"
@@ -12,6 +14,9 @@ version = "0.2.0-beta.2"
 min_herdr_version = "0.9.3"
 description = "Search coding-agent sessions and jump to them"
 platforms = ["linux", "macos"]
+
+[[build]]
+command = ["cargo", "build", "--release", "--locked", "-p", "hound"]
 
 # One popup pane per scope: a pane's argv is fixed in the manifest, and
 # `herdr plugin pane open` passes no extra arguments to it.
@@ -22,7 +27,7 @@ title = "hound"
 placement = "popup"
 width = "80%"
 height = "80%"
-command = ["hound", "ui", "--scope", "all"]
+command = ["sh", "-c", "exec \"$HERDR_PLUGIN_ROOT/target/release/hound\" ui --scope all"]
 
 [[panes]]
 id = "active"
@@ -30,7 +35,7 @@ title = "hound: live agents"
 placement = "popup"
 width = "80%"
 height = "80%"
-command = ["hound", "ui", "--scope", "active"]
+command = ["sh", "-c", "exec \"$HERDR_PLUGIN_ROOT/target/release/hound\" ui --scope active"]
 
 [[panes]]
 id = "old"
@@ -38,7 +43,7 @@ title = "hound: closed sessions"
 placement = "popup"
 width = "80%"
 height = "80%"
-command = ["hound", "ui", "--scope", "old"]
+command = ["sh", "-c", "exec \"$HERDR_PLUGIN_ROOT/target/release/hound\" ui --scope old"]
 
 # Actions, bindable with [[keys.command]] type = "plugin_action" and
 # command = "hound.search-all" (etc.). Each opens the matching popup pane.

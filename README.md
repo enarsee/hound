@@ -31,7 +31,8 @@ cargo build --release                 # needs a recent Rust toolchain
 ./target/release/hound ui             # try it right away, in any terminal
 ```
 
-Type to search, Enter to open, Esc to close. Outside herdr, Enter resumes the
+Type to search, Enter to open, Esc to clear the query (and again to close).
+Outside herdr, Enter resumes the
 session in the terminal you are in.
 
 To get the popup on a key inside herdr:
@@ -131,15 +132,25 @@ hound is developed against herdr 0.9.3; earlier versions are untested.
 `herdr-plugin.toml` at the repository root declares hound as a herdr plugin:
 three popup panes (`all`, `active`, `old`) and three actions
 (`search-all`, `search-active`, `search-old`) that each open the matching
-pane. Link it from the checkout (no build step runs for linked plugins):
+pane. Install a released version from GitHub; herdr checks out the tag and
+runs the manifest's build step, `cargo build --release --locked -p hound`, so
+the herdr server needs a Rust toolchain (there are no prebuilt binaries):
 
 ```bash
+herdr plugin install enarsee/hound --ref v0.2.0-beta.2
+```
+
+Or link a checkout you build yourself (herdr runs no build for a linked
+plugin):
+
+```bash
+cargo build --release
 herdr plugin link /path/to/hound
 ```
 
-The pane commands are `hound ui --scope …` as argv arrays run without a shell,
-so `hound` must be on the PATH of the herdr server (for example via
-`cargo install --path crates/hound`). The plugin is an alternative to the popup
+Each pane runs the plugin's own build, `$HERDR_PLUGIN_ROOT/target/release/hound
+ui --scope …`, so `hound` does not need to be on the herdr server's PATH.
+Neither install nor link has been tried in a live session yet. The plugin is an alternative to the popup
 bindings above, not an addition: use one or the other. The example below
 reuses `prefix+space`, so remove the popup binding for that key if you switch.
 Bind an action to a key with:
@@ -600,12 +611,13 @@ Rules for merging:
 - The workflow pushes with GitHub's built-in token. If `main` or `beta` is
   protected later, that token needs to be allowed to push.
 
-A version or a beta can be installed through herdr's plugin system by naming
-its tag (the plugin path has not yet been tried in a live session; see
+A version or a beta can be installed by naming its tag: build it from a
+checkout (`git checkout <tag> && cargo build --release`), or let herdr's plugin
+system build it (not yet tried in a live session; see
 [Optional: herdr plugin](#optional-herdr-plugin)):
 
 ```bash
-herdr plugin install enarsee/hound --ref v0.1.0
+herdr plugin install enarsee/hound --ref v0.2.0-beta.2
 ```
 
 ## Status

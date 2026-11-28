@@ -232,7 +232,7 @@ recency (live first) — so the popup is also a plain switcher.
 │ ○ claude  depot-leap systemd timer          3d  tools-dev   │
 │     …retry failure alert when Signal send hangs…            │
 │ ○ pi      scraper retries                   2w  ledgerapp   │
-└─ ⏎ open   tab scope   esc close ───────────── indexing 3/40 ┘
+└─ ⏎ open   tab scope   esc clear/close ─────── indexing 3/40 ┘
 ```
 
 - `●` live in herdr (with agent status colour), `○` closed.
