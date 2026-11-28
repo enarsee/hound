@@ -3,6 +3,8 @@
 use std::time::Duration;
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+
+use super::line::{Edit, edit};
 use hound_core::model::SessionKey;
 use hound_core::open::OpenOutcome;
 use hound_core::platform::Platform;
@@ -258,6 +260,9 @@ pub struct Source {
 
 pub struct App {
     pub query: String,
+    /// Graphemes of [`App::query`] after the cursor: 0 is the end (see
+    /// [`line`](super::line)).
+    pub cursor_back: usize,
     pub scope: Scope,
     pub include_subagents: bool,
     /// Index into [`App::rows`].
@@ -336,6 +341,7 @@ impl App {
     pub fn new_on(scope: Scope, include_subagents: bool, platform: Platform) -> App {
         App {
             query: String::new(),
+            cursor_back: 0,
             scope,
             include_subagents,
             selected: 0,
@@ -367,15 +373,28 @@ impl App {
         // Before the Ctrl bindings: on Windows a Ctrl+Alt character is AltGr
         // text, not a binding.
         if let Some(c) = typed_char(&key, self.platform) {
-            self.query.push(c);
-            return Effect::Requery;
+            return self.edit(Edit::Insert(c));
         }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = key.modifiers.contains(KeyModifiers::ALT);
         match key.code {
-            KeyCode::Char('u') if ctrl => {
-                self.query.clear();
-                Effect::Requery
-            }
+            KeyCode::Char('u') if ctrl => self.edit(Edit::DeleteToStart),
+            KeyCode::Char('k') if ctrl => self.edit(Edit::DeleteToEnd),
+            KeyCode::Char('w') if ctrl => self.edit(Edit::DeleteWordBack),
+            KeyCode::Char('a') if ctrl => self.edit(Edit::Home),
+            KeyCode::Char('e') if ctrl => self.edit(Edit::End),
+            KeyCode::Char('b') if ctrl => self.edit(Edit::Left),
+            KeyCode::Char('f') if ctrl => self.edit(Edit::Right),
+            KeyCode::Char('b') if alt => self.edit(Edit::WordLeft),
+            KeyCode::Char('f') if alt => self.edit(Edit::WordRight),
+            KeyCode::Left if ctrl || alt => self.edit(Edit::WordLeft),
+            KeyCode::Right if ctrl || alt => self.edit(Edit::WordRight),
+            KeyCode::Left => self.edit(Edit::Left),
+            KeyCode::Right => self.edit(Edit::Right),
+            KeyCode::Home => self.edit(Edit::Home),
+            KeyCode::End => self.edit(Edit::End),
+            KeyCode::Backspace if ctrl || alt => self.edit(Edit::DeleteWordBack),
+            KeyCode::Delete => self.edit(Edit::Delete),
             KeyCode::Char('s') if ctrl => {
                 self.include_subagents = !self.include_subagents;
                 Effect::Requery
@@ -383,10 +402,7 @@ impl App {
             KeyCode::Char('n') if ctrl => self.move_selection(1),
             KeyCode::Char('p') if ctrl => self.move_selection(-1),
             KeyCode::Char('c') if ctrl => self.close(),
-            KeyCode::Backspace => {
-                self.query.pop();
-                Effect::Requery
-            }
+            KeyCode::Backspace => self.edit(Edit::Backspace),
             KeyCode::Tab => {
                 self.scope = self.scope.next();
                 Effect::Requery
@@ -409,6 +425,11 @@ impl App {
                     confirmed,
                 }
             }
+            // Esc clears a query first; while an open is in flight it closes.
+            KeyCode::Esc if !self.query.is_empty() && self.opening.is_none() => {
+                self.cursor_back = 0;
+                self.edit(Edit::DeleteToStart)
+            }
             KeyCode::Esc => self.close(),
             _ => Effect::None,
         }
@@ -427,9 +448,8 @@ impl App {
     /// with every control character, newlines included, removed, so a pasted
     /// line break never acts as Enter.
     pub fn on_paste(&mut self, text: &str) -> Effect {
-        let before = self.query.len();
-        self.query.extend(text.chars().filter(|c| !c.is_control()));
-        if self.query.len() == before {
+        let text: String = text.chars().filter(|c| !c.is_control()).collect();
+        if self.edit(Edit::InsertStr(&text)) == Effect::None {
             return Effect::None;
         }
         self.confirm_target = None;
@@ -663,6 +683,15 @@ impl App {
     fn disarm_confirm(&mut self) {
         if self.confirm_target.take().is_some() {
             self.status = None;
+        }
+    }
+
+    /// Applies `op` to the query: a new search if the text changed.
+    fn edit(&mut self, op: Edit) -> Effect {
+        if edit(&mut self.query, &mut self.cursor_back, op) {
+            Effect::Requery
+        } else {
+            Effect::None
         }
     }
 

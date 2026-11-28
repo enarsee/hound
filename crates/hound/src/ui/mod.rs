@@ -4,6 +4,7 @@
 //! reports back over a channel, so the loop never waits on it.
 
 pub mod app;
+pub mod line;
 pub mod remote;
 pub mod render;
 
