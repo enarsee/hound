@@ -28,7 +28,8 @@ carries() { # file version
   esac | grep -qx "version = \"$2\"" || fail "$1 does not carry $2"
 }
 
-for version in 0.2.0-beta.1 0.2.0; do
+# Versions the repository never carries, so each rewrite changes a line.
+for version in 99.0.0-beta.1 99.0.0; do
   "$root/scripts/set-version" "$version" "$tmp" > /dev/null || fail "set-version $version exited non-zero"
   for f in Cargo.toml herdr-plugin.toml Cargo.lock; do carries "$f" "$version"; done
   [ "$(changed Cargo.toml)" = 1 ] || fail "Cargo.toml: expected 1 changed line, got $(changed Cargo.toml)"
@@ -44,5 +45,5 @@ done
 if "$root/scripts/set-version" > /dev/null 2>&1; then fail "no argument accepted"; fi
 echo "ok: no argument refused"
 if "$root/scripts/set-version" not-a-version "$tmp" > /dev/null 2>&1; then fail "bad version accepted"; fi
-carries Cargo.toml 0.2.0
+carries Cargo.toml 99.0.0
 echo "ok: invalid version refused, files untouched"
