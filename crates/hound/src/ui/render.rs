@@ -26,7 +26,7 @@ const MIN_TITLE: usize = 10;
 const DETAIL_INDENT: &str = "    ";
 /// Narrowest truncated text worth showing beside the kept side of a bar.
 const MIN_BAR_PART: usize = 5;
-const HINTS: &str = "─ ⏎ open  tab scope  ^s subagents  esc close ";
+const HINTS: &str = "─ ⏎ open  tab scope  ^s subagents  esc clear/close ";
 /// The machine label of this machine's rows when remotes are configured.
 const LOCAL_LABEL: &str = "local";
 /// Widest machine label in a row's location, in cells; longer ones are cut.
@@ -313,13 +313,30 @@ pub fn footer(app: &App, width: usize) -> String {
 }
 
 /// The query line, ` > query`, at most `width` cells with a cell to spare
-/// for the cursor, and the cursor's column within it.
-pub fn query_line(query: &str, width: usize) -> (String, usize) {
+/// for the cursor, and the cursor's column within it. The cursor is `back`
+/// graphemes from the query's end; a query too long to show whole is cut so
+/// the cursor stays visible, with up to half the room for what follows it.
+pub fn query_line(query: &str, back: usize, width: usize) -> (String, usize) {
     let prefix = " > ";
     let room = width.saturating_sub(display_width(prefix) + 1);
-    let line = format!("{prefix}{}", truncate_start(&one_line(query), room));
-    let line = truncate(&line, width);
-    let cursor = display_width(&line).min(width.saturating_sub(1));
+    let count = query.graphemes(true).count();
+    let at = query
+        .grapheme_indices(true)
+        .nth(count - back.min(count))
+        .map_or(query.len(), |(i, _)| i);
+    let (pre, post) = (one_line(&query[..at]), one_line(&query[at..]));
+    let tail = display_width(&post).min(room / 2);
+    let (shown, before) = if display_width(&pre) + display_width(&post) <= room {
+        (format!("{pre}{post}"), display_width(&pre))
+    } else if display_width(&pre) + tail < room {
+        (truncate(&format!("{pre}{post}"), room), display_width(&pre))
+    } else {
+        let left = truncate_start(&pre, room - tail);
+        let width = display_width(&left);
+        (format!("{left}{}", truncate(&post, tail)), width)
+    };
+    let line = truncate(&format!("{prefix}{shown}"), width);
+    let cursor = (display_width(prefix) + before).min(width.saturating_sub(1));
     (line, cursor)
 }
 
@@ -335,7 +352,7 @@ pub fn scroll_offset(selected: usize, visible: usize) -> usize {
 pub fn draw(frame: &mut Frame, app: &App, now: i64) {
     let area = frame.area();
     if area.width < 4 || area.height < 4 {
-        let (line, cursor) = query_line(&app.query, area.width as usize);
+        let (line, cursor) = query_line(&app.query, app.cursor_back, area.width as usize);
         frame.render_widget(Paragraph::new(line), Rect { height: 1, ..area });
         frame.set_cursor_position((area.x + cursor as u16, area.y));
         return;
@@ -346,7 +363,7 @@ pub fn draw(frame: &mut Frame, app: &App, now: i64) {
     frame.render_widget(Block::bordered(), area);
     frame.render_widget(Paragraph::new(header(app, inner_w)), row_at(area.y));
 
-    let (query, cursor) = query_line(&app.query, inner_w);
+    let (query, cursor) = query_line(&app.query, app.cursor_back, inner_w);
     frame.render_widget(Paragraph::new(query), row_at(area.y + 1));
     frame.set_cursor_position((area.x + 1 + cursor as u16, area.y + 1));
 
