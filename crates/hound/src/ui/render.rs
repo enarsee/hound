@@ -22,6 +22,8 @@ const SHORT_WARNING: &str = " ⚠";
 /// Below this many cells for the title, the location and then the warning
 /// text make way.
 const MIN_TITLE: usize = 10;
+/// Cells of the model column, before its one-cell gap; longer names are cut.
+const MODEL_W: usize = 10;
 /// Indent of a row's second line.
 const DETAIL_INDENT: &str = "    ";
 /// Narrowest truncated text worth showing beside the kept side of a bar.
@@ -39,6 +41,8 @@ pub struct Row {
     /// The live pane's agent status, for the marker's colour.
     pub status: String,
     pub harness: String,
+    /// The session's [model label](model_label); empty if none is known.
+    pub model: String,
     pub title: String,
     /// `<workspace> › <tab>` if live, else `<age>  <last cwd component>`.
     /// With a machine label: `<machine> › <workspace> › <tab>`, else
@@ -116,6 +120,10 @@ fn build_row(hit: &Hit, entry: &Entry, now: i64, machine: Option<&str>) -> Row {
             .map(|l| l.status.clone())
             .unwrap_or_default(),
         harness,
+        model: session
+            .and_then(|s| s.model.as_deref())
+            .map(model_label)
+            .unwrap_or_default(),
         title: one_line(entry.title()),
         location: one_line(&location),
         warning: entry.maybe_running_elsewhere(now),
@@ -132,7 +140,15 @@ pub fn row_lines(row: &Row, width: usize) -> [Line<'static>; 2] {
     } else {
         ("○", Style::new().fg(Color::DarkGray))
     };
-    let prefix_w = display_width(marker) + 1 + display_width(&harness_column(&row.harness));
+    let harness_w = display_width(marker) + 1 + display_width(&harness_column(&row.harness));
+    let mut model = model_column(&row.model);
+    // The model goes first when the title would get too little room.
+    if width.saturating_sub(harness_w + display_width(&model) + location_w(&row.location))
+        < MIN_TITLE
+    {
+        model = String::new();
+    }
+    let prefix_w = harness_w + display_width(&model);
 
     let mut location = row.location.as_str();
     let mut warning = if row.warning { WARNING } else { "" };
@@ -158,6 +174,7 @@ pub fn row_lines(row: &Row, width: usize) -> [Line<'static>; 2] {
         Span::styled(marker.to_string(), marker_style),
         Span::raw(" "),
         Span::styled(harness_column(&row.harness), Style::new().fg(Color::Cyan)),
+        Span::styled(model, Style::new().fg(Color::Magenta)),
         Span::styled(title, Style::new().add_modifier(Modifier::BOLD)),
         Span::styled(warning.to_string(), Style::new().fg(Color::Yellow)),
         Span::raw(gap),
@@ -439,6 +456,55 @@ fn draw_rows(frame: &mut Frame, app: &App, list: Rect, now: i64) {
 /// The harness name padded to the column the sketch uses.
 fn harness_column(harness: &str) -> String {
     format!("{harness:<6}  ")
+}
+
+/// The model label padded to its column, then a gap; empty without a label.
+fn model_column(label: &str) -> String {
+    if label.is_empty() {
+        return String::new();
+    }
+    let label = truncate(label, MODEL_W);
+    let pad = MODEL_W.saturating_sub(display_width(&label));
+    format!("{label}{} ", " ".repeat(pad))
+}
+
+/// Cells the location takes with its gap.
+fn location_w(location: &str) -> usize {
+    if location.is_empty() {
+        0
+    } else {
+        display_width(location) + 2
+    }
+}
+
+/// A model id as the row shows it, on one line: the part after the last `/`
+/// (`accounts/fireworks/models/kimi-k3` → `kimi-k3`), and for Claude without
+/// `claude-` and a trailing date, a `<family>-<major>[-<minor>]` id as
+/// `<family> <major>[.<minor>]` (`claude-sonnet-4-5-20250929` → `sonnet 4.5`).
+pub fn model_label(model: &str) -> String {
+    let model = one_line(model);
+    let name = match model.rsplit_once('/') {
+        Some((_, last)) if !last.is_empty() => last,
+        _ => model.as_str(),
+    };
+    let Some(claude) = name.strip_prefix("claude-") else {
+        return name.to_string();
+    };
+    let is_num = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
+    let mut parts: Vec<&str> = claude.split('-').collect();
+    if parts.len() > 1 && parts.last().is_some_and(|p| p.len() == 8 && is_num(p)) {
+        parts.pop();
+    }
+    let family = parts[0];
+    let version = &parts[1..];
+    let alpha = !family.is_empty() && family.chars().all(|c| c.is_ascii_alphabetic());
+    match version {
+        [major] if alpha && is_num(major) => format!("{family} {major}"),
+        [major, minor] if alpha && is_num(major) && is_num(minor) => {
+            format!("{family} {major}.{minor}")
+        }
+        _ => parts.join("-"),
+    }
 }
 
 fn status_color(status: &str) -> Color {

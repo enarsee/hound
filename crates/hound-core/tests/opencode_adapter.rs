@@ -449,3 +449,39 @@ fn new_part_reindexes_the_session() {
     assert_eq!((st.updated, st.unchanged), (1, 1));
     assert_eq!(ix.messages(&key(ROOT)).unwrap().len(), 6);
 }
+
+#[test]
+fn the_model_is_the_latest_assistant_messages() {
+    let d = db();
+    let insert = |mid: &str, sid: &str, role: &str, model: Option<&str>, t: i64| {
+        let mut data = json!({"role": role, "time": {"created": t}});
+        if let Some(m) = model {
+            data["modelID"] = json!(m);
+            data["providerID"] = json!("ollama");
+        }
+        d.conn
+            .execute(
+                "INSERT INTO message (id, session_id, time_created, time_updated, data) VALUES (?1, ?2, ?3, ?3, ?4)",
+                params![mid, sid, t, data.to_string()],
+            )
+            .unwrap();
+    };
+    insert(
+        "msg_m1",
+        ROOT,
+        "assistant",
+        Some("ministral-3:3b"),
+        T0 + 10_000,
+    );
+    insert("msg_m2", ROOT, "assistant", Some("qwen-9:7b"), T0 + 20_000);
+    // A later user message names a model too, but only replies count.
+    insert("msg_m3", ROOT, "user", Some("other:1b"), T0 + 30_000);
+    let a = OpencodeAdapter::new(d.path.clone(), true);
+    let found = a.discover();
+    assert_eq!(found[1].key.id, ROOT);
+
+    let p = a.parse(&found[1].files[0], 0).unwrap();
+    assert_eq!(p.model.as_deref(), Some("qwen-9:7b"));
+    // OTHER has no assistant message with a model.
+    assert_eq!(a.parse(&found[0].files[0], 0).unwrap().model, None);
+}

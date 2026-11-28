@@ -119,6 +119,15 @@ fn apply_record(parsed: &mut Parsed, record: &Value, subagent: bool) {
     let ts = record_ts(record);
     note_ts(parsed, ts);
 
+    // `<synthetic>` marks a reply Claude Code made up (an error), not a model.
+    if record.get("type").and_then(Value::as_str) == Some("assistant")
+        && let Some(model) = record.pointer("/message/model").and_then(Value::as_str)
+        && !model.is_empty()
+        && model != "<synthetic>"
+    {
+        parsed.model = Some(model.to_string());
+    }
+
     let mut push = |role: Role, text: String| push_message(parsed, role, text, subagent, ts);
 
     match record.get("type").and_then(Value::as_str) {

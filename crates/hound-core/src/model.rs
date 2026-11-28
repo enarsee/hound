@@ -97,4 +97,7 @@ pub struct Parsed {
     pub first_ts: Option<i64>,
     /// Unix seconds.
     pub last_ts: Option<i64>,
+    /// The model of the latest reply (or switch) seen in this parse, as the
+    /// harness names it.
+    pub model: Option<String>,
 }

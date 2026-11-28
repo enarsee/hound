@@ -334,6 +334,9 @@ fn parse_into(
         if parsed.title.is_some() {
             session.harness_title = parsed.title;
         }
+        if parsed.model.is_some() {
+            session.model = parsed.model;
+        }
         if session.first_prompt.is_none() {
             session.first_prompt = parsed.first_prompt;
         }

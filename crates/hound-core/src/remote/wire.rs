@@ -60,6 +60,9 @@ pub struct WireSession {
     /// Unix seconds; see [`SessionFacts`].
     pub last_change: i64,
     pub cwd_exists: bool,
+    /// See [`SessionDoc::model`]; absent from older servers.
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 /// `GET /v1/sessions`.
@@ -178,6 +181,7 @@ impl WireSession {
                 .map(|f| f.path.to_string_lossy().into_owned()),
             last_change: facts.last_change,
             cwd_exists: facts.cwd_exists,
+            model: doc.model.clone(),
         }
     }
 
@@ -219,6 +223,7 @@ impl WireSession {
             summary: self.summary,
             category: self.category,
             tags: self.tags,
+            model: self.model,
             files,
             enriched_at_bytes: 0,
         };

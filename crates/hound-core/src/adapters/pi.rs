@@ -108,7 +108,20 @@ pub(super) fn apply_record(parsed: &mut Parsed, record: &Value, subagent: bool) 
                 note_cwd(parsed, cwd);
             }
         }
+        Some("model_change") => {
+            if let Some(model) = record.get("modelId").and_then(Value::as_str)
+                && !model.is_empty()
+            {
+                parsed.model = Some(model.to_string());
+            }
+        }
         Some("message") => {
+            if record.pointer("/message/role").and_then(Value::as_str) == Some("assistant")
+                && let Some(model) = record.pointer("/message/model").and_then(Value::as_str)
+                && !model.is_empty()
+            {
+                parsed.model = Some(model.to_string());
+            }
             let role = match record.pointer("/message/role").and_then(Value::as_str) {
                 Some("user") => Role::User,
                 Some("assistant") => Role::Assistant,

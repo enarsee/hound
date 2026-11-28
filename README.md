@@ -9,16 +9,18 @@ still running, or resumes it if it is closed. It runs as a popup inside
 ┌ hound ─  Active  Old [All] ───────────────────── subagents: on ─ 44 sessions ┐
 │ > signal                                                                     │
 ├──────────────────────────────────────────────────────────────────────────────┤
-│ ● claude  Depot alerts                                          Billing › t8 │
+│ ● claude  opus 5.5   Depot alerts                               Billing › t8 │
 │     …send to the Ops Alerts Signal group…                                    │
-│ ○ claude  nginx setup                                          3d  tools-dev │
+│ ○ claude  sonnet 4.5 nginx setup                               3d  tools-dev │
 │     [subagent] nginx config                                                  │
-│ ○ pi      scraper retries                                      2w  ledgerapp │
-└─ ⏎ open  tab scope  ^s subagents  esc close ─────────────────────────────────┘
+│ ○ pi      kimi-k3    scraper retries                           2w  ledgerapp │
+└─ ⏎ open  tab scope  ^s subagents  esc clear/close ───────────────────────────┘
 ```
 
-`●` is a session running in a live pane, `○` a closed one. The second line of a
-row is the text that matched.
+`●` is a session running in a live pane, `○` a closed one. After the agent
+comes the model of the session's latest reply (subagents aside), shortened:
+`claude-opus-5-5` shows as `opus 5.5`, `accounts/fireworks/models/kimi-k3` as
+`kimi-k3`. The second line of a row is the text that matched.
 
 ## Quick start
 

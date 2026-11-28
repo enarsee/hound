@@ -55,6 +55,10 @@ const PARTS_QUERY: &str = "SELECT json_extract(m.data, '$.role'), p.time_created
      FROM part p JOIN message m ON m.id = p.message_id
      WHERE p.session_id = ?1
      ORDER BY m.time_created, m.id, p.time_created, p.id";
+const MODEL_QUERY: &str = "SELECT json_extract(data, '$.modelID') FROM message
+     WHERE session_id = ?1 AND json_extract(data, '$.role') = 'assistant'
+       AND json_extract(data, '$.modelID') IS NOT NULL
+     ORDER BY time_created DESC, id DESC LIMIT 1";
 
 impl OpencodeAdapter {
     pub fn new(db: PathBuf, include_subagents: bool) -> Self {
@@ -120,6 +124,7 @@ impl OpencodeAdapter {
         }
         conn.prepare(SESSION_QUERY)?;
         conn.prepare(PARTS_QUERY)?;
+        conn.prepare(MODEL_QUERY)?;
         Ok(rows)
     }
 
@@ -264,6 +269,13 @@ impl Adapter for OpencodeAdapter {
             apply_part(&mut parsed, role.as_deref(), &part, file.subagent, ts);
         }
         parsed.new_offset = bytes;
+        drop(q);
+        parsed.model = conn
+            .query_row(MODEL_QUERY, params![id], |r| r.get::<_, Option<String>>(0))
+            .optional()
+            .map_err(to_io)?
+            .flatten()
+            .filter(|m| !m.is_empty());
         Ok(parsed)
     }
 

@@ -427,6 +427,7 @@ fn print_session(s: &SessionDoc) {
     println!("harness:     {}", s.key.harness.as_str());
     println!("id:          {}", p(&s.key.id));
     println!("title:       {}", p(&s.title));
+    println!("model:       {}", p(s.model.as_deref().unwrap_or("-")));
     println!("cwds:        {}", p(&s.cwds.join(", ")));
     println!("resume_cwd:  {}", p(&s.resume_cwd));
     println!("started_at:  {}", s.started_at);
