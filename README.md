@@ -177,9 +177,22 @@ Type to search. Results update as you type.
 | Tab / Shift+Tab           | cycle scope: active → old → all                 |
 | Up / Down, Ctrl+N / Ctrl+P | move the selection                             |
 | Ctrl+S                    | include or exclude subagent messages in matches |
-| Ctrl+U                    | clear the query                                 |
-| Backspace                 | delete a character                              |
-| Esc / Ctrl+C              | close                                           |
+| Esc                       | clear the query; close if it is already empty   |
+| Ctrl+C                    | close                                           |
+
+Editing the query works as in a shell:
+
+| Key                                          | Does                               |
+|----------------------------------------------|------------------------------------|
+| Left / Right, Ctrl+B / Ctrl+F                | move the cursor                    |
+| Ctrl+Left / Ctrl+Right, Alt+B / Alt+F        | move a word                        |
+| Home / End, Ctrl+A / Ctrl+E                  | go to the start / end              |
+| Backspace / Delete                           | delete a character                 |
+| Ctrl+W, Alt+Backspace, Ctrl+Backspace        | delete the word before the cursor  |
+| Ctrl+U / Ctrl+K                              | delete to the start / to the end   |
+
+A chord herdr is bound to (such as its prefix key) never reaches hound. The
+arrows, Home, End, Delete and Esc work without Ctrl or Alt.
 
 Scopes:
 
